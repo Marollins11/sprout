@@ -171,6 +171,8 @@
     .card.due-today { border-right: 3px solid #dc2626; }
     .card-title { font-size: 13px; line-height: 1.45; margin-bottom: 3px; color: var(--text); font-weight: 500; }
     .card-category { font-size: 11px; font-weight: 600; margin-bottom: 8px; letter-spacing: 0.01em; }
+    .card-category.clickable { display: inline-block; cursor: pointer; padding: 1px 5px; margin-left: -5px; border-radius: 6px; }
+    .card-category.clickable:hover { background: var(--surface-btn); }
     .card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .card-badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; color: #fff;
                   max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -287,6 +289,10 @@
     .inline-pop .pop-btn:hover { background: var(--surface-btn); }
     .inline-pop .pop-btn.active { color: var(--accent-hover); font-weight: 700; }
     .inline-pop .detail-date-input { width: 100%; margin-bottom: 6px; }
+    .inline-pop .pop-input { width: 100%; margin-bottom: 4px; }
+    .inline-pop .pop-sep { height: 1px; background: var(--border); margin: 6px 0; }
+    .inline-pop .pop-label { font-size: 10px; color: var(--text-faint); text-transform: uppercase; letter-spacing: 0.05em; padding: 2px 8px 4px; }
+    .inline-pop .pop-list { max-height: 220px; overflow-y: auto; }
 
     /* Selection + bulk bar */
     .card.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
@@ -1250,7 +1256,8 @@
       ondragend="cardDragEnd(event)"
       onclick="cardClick(event,${t.id})">
       <div class="card-title">${esc(t.title)}</div>
-      <div class="card-category" style="color:${esc(t.color)}">${esc(t.project)}</div>
+      <div class="card-category clickable" style="color:${esc(t.color)}" title="Filter or change sub-project"
+        onclick="event.stopPropagation();openProjectPop(event,${t.id})">${esc(t.project)}</div>
       ${t.description ? `<div class="card-desc">${esc(t.description)}</div>` : ''}
       <div class="card-meta">
         ${t.priority
@@ -2929,6 +2936,29 @@
     openPop(e, [['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['', 'None']].map(([v, label]) =>
       `<button class="pop-btn ${(t.priority || '') === v ? 'active' : ''}"
         onclick="setTaskFields(${id},{priority:'${v}'})">${label}</button>`).join(''));
+  }
+
+  // Filter the board to this card's sub-project, or move the card to another one.
+  // The family name itself stands for "no sub-project", same as the task modal.
+  function openProjectPop(e, id) {
+    const t = allTasks.find(t => t.id === id);
+    if (!t) return;
+    const fam = esc(JSON.stringify(t.family));
+    const move = name => `setTaskFields(${id},{project:${esc(JSON.stringify(name))},family:${fam}})`;
+    const names = [t.family, ...usedProjectsFor(t.family).filter(n => n !== t.family)];
+    if (!names.includes(t.project)) names.push(t.project);
+    // Done-only sub-projects have no filter pill, so only offer filtering for open cards.
+    const filterBtn = t.status === 'done' ? '' : `
+      <button class="pop-btn" onclick="closePop();setSubFilter(${esc(JSON.stringify(t.project))})">
+        ${subFilters.has(t.project) ? 'Stop filtering to' : 'Show only'} ${esc(t.project)}</button>
+      <div class="pop-sep"></div>`;
+    openPop(e, `${filterBtn}
+      <div class="pop-label">Move to</div>
+      <input type="text" class="detail-date-input pop-input" placeholder="New sub-project…"
+        onkeydown="if(event.key==='Enter'&&this.value.trim())setTaskFields(${id},{project:this.value.trim().toLowerCase(),family:${fam}})" />
+      <div class="pop-list">${names.map(n =>
+        `<button class="pop-btn ${n === t.project ? 'active' : ''}" onclick="${move(n)}">${esc(n === t.family ? n + ' (none)' : n)}</button>`
+      ).join('')}</div>`);
   }
 
   async function setTaskFields(id, patch) {
