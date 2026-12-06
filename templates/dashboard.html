@@ -173,6 +173,11 @@
     .card-category { font-size: 11px; font-weight: 600; margin-bottom: 8px; letter-spacing: 0.01em; }
     .card-category.clickable { display: inline-block; cursor: pointer; padding: 1px 5px; margin-left: -5px; border-radius: 6px; }
     .card-category.clickable:hover { background: var(--surface-btn); }
+    .card-topline { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+    .card-topline .card-category { margin-bottom: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .card-status { font-size: 10px; color: var(--text-muted); border: 1px solid var(--border); border-radius: 8px;
+                   padding: 1px 7px; white-space: nowrap; flex-shrink: 0; cursor: pointer; }
+    .card-status:hover { color: var(--text); background: var(--surface-btn); }
     .card-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
     .card-badge { font-size: 11px; font-weight: 500; padding: 2px 8px; border-radius: 10px; color: #fff;
                   max-width: 55%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
@@ -1256,8 +1261,12 @@
       ondragend="cardDragEnd(event)"
       onclick="cardClick(event,${t.id})">
       <div class="card-title">${esc(t.title)}</div>
-      <div class="card-category clickable" style="color:${esc(t.color)}" title="Filter or change sub-project"
-        onclick="event.stopPropagation();openProjectPop(event,${t.id})">${esc(t.project)}</div>
+      <div class="card-topline">
+        <div class="card-category clickable" style="color:${esc(t.color)}" title="Filter or change sub-project"
+          onclick="event.stopPropagation();openProjectPop(event,${t.id})">${esc(t.project)}</div>
+        <span class="card-status" title="Change status"
+          onclick="event.stopPropagation();openStatusPop(event,${t.id})">${esc(columnLabel(t.status))} &#9662;</span>
+      </div>
       ${t.description ? `<div class="card-desc">${esc(t.description)}</div>` : ''}
       <div class="card-meta">
         ${t.priority
@@ -2936,6 +2945,15 @@
     openPop(e, [['high', 'High'], ['medium', 'Medium'], ['low', 'Low'], ['', 'None']].map(([v, label]) =>
       `<button class="pop-btn ${(t.priority || '') === v ? 'active' : ''}"
         onclick="setTaskFields(${id},{priority:'${v}'})">${label}</button>`).join(''));
+  }
+
+  function openStatusPop(e, id) {
+    const t = allTasks.find(t => t.id === id);
+    if (!t) return;
+    const cols = boardColumns.filter(c => c.key === t.status || !columnHiddenFor(c, t.family));
+    openPop(e, cols.map(c =>
+      `<button class="pop-btn ${c.key === t.status ? 'active' : ''}"
+        onclick="setTaskFields(${id},{status:${esc(JSON.stringify(c.key))}})">${esc(c.label)}</button>`).join(''));
   }
 
   // Filter the board to this card's sub-project, or move the card to another one.
